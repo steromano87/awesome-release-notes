@@ -49,3 +49,4 @@ jobs:
           files: |
             arn*.tar.gz
             arn*.zip
+            checksums.txt
