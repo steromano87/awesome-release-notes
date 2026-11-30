@@ -145,10 +145,11 @@ func (cfg *Config) validate() error {
 		}
 		names[name] = true
 	}
-	return cfg.validateCategories(cfg.Categories, map[string]bool{cfg.UncategorizedTitle: true}, 0)
+	return cfg.validateCategories(cfg.Categories, 0)
 }
 
-func (cfg *Config) validateCategories(categories []Category, names map[string]bool, depth int) error {
+func (cfg *Config) validateCategories(categories []Category, depth int) error {
+	names := map[string]bool{cfg.UncategorizedTitle: true}
 	for i := range categories {
 		category := &categories[i]
 		if strings.TrimSpace(category.Name) == "" || strings.ContainsAny(category.Name, "\r\n") {
@@ -169,7 +170,7 @@ func (cfg *Config) validateCategories(categories []Category, names map[string]bo
 				category.Patterns[j] = regexp.MustCompile("(?i)" + re.String())
 			}
 		}
-		if err := cfg.validateCategories(category.Categories, names, depth+1); err != nil {
+		if err := cfg.validateCategories(category.Categories, depth+1); err != nil {
 			return err
 		}
 	}

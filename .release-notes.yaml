@@ -31,9 +31,10 @@ uncategorizedTitle: Other changes
 # Ignore case in category patterns at every depth (default: false).
 categoryCaseInsensitive: false
 
-# Sibling categories are tried in order; children are tried before the parent.
-# A parent's patterns are optional when it has children, and act as a fallback.
-# Names must be unique throughout the tree. Empty branches are not rendered.
+# Siblings are tried in order; children are matched only after their parent.
+# Parents without patterns group matching descendants without filtering them.
+# Unmatched children of a matching parent appear under uncategorizedTitle.
+# Names must be unique among siblings. Empty branches are not rendered.
 categories:
   - name: Breaking changes
     patterns:

@@ -53,7 +53,7 @@
       "default": 3
     },
     "uncategorizedTitle": {
-      "description": "Title of the section for commits matching no category. Must be a non-empty single line, unique among category names.",
+      "description": "Title of the section for commits matching no category or no child of a matched parent. Must be a non-empty single line, distinct from category names.",
       "type": "string",
       "pattern": "^(?=.*\\S)[^\\r\\n]+$",
       "default": "Other changes"
@@ -64,7 +64,7 @@
       "default": false
     },
     "categories": {
-      "description": "Sibling categories are tried in order; children before the parent. Names must be unique across the whole tree.",
+      "description": "Sibling categories are tried in order; children are matched only after their parent. Names must be unique among siblings.",
       "$ref": "#/$defs/categories"
     }
   },
@@ -88,12 +88,12 @@
       "required": ["name"],
       "properties": {
         "name": {
-          "description": "Non-empty single line, unique across the whole tree.",
+          "description": "Non-empty single line, unique among siblings and different from uncategorizedTitle.",
           "type": "string",
           "pattern": "^(?=.*\\S)[^\\r\\n]+$"
         },
         "patterns": {
-          "description": "Regular expressions; optional when the category has subcategories, in which case they act as a fallback.",
+          "description": "Regular expressions matched before subcategories; optional for a grouping category with subcategories.",
           "$ref": "#/$defs/patterns"
         },
         "categories": {

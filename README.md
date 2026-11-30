@@ -229,7 +229,7 @@ document: a blank value such as `itemTitleTemplate:` is null, not a default.
 | `itemHeaderLevel` | `3` | Base heading level for items in top-level categories. |
 | `categories` | Empty list | Ordered category tree. Leaves require `patterns`; parents can contain nested `categories`. |
 | `categoryCaseInsensitive` | `false` | Ignore case in category patterns at every depth. Does not affect parsing or exclusions. |
-| `uncategorizedTitle` | `Other changes` | Heading for commits not matched by a category. Must differ from every category name. |
+| `uncategorizedTitle` | `Other changes` | Heading for commits not matched by a category or by any child of a matched parent. Must differ from category names. |
 
 Heading levels must be integers from 1 to 6; integer-valued numbers such as
 `3.0` are accepted.
@@ -280,13 +280,13 @@ frontmatter/backmatter.
 
 ### Categories
 
-Categories are tried in configuration order. The first match wins, so each
-commit appears once. Patterns within a category act as OR conditions.
-Commits that match no category appear last under `uncategorizedTitle`.
+Categories are tried in configuration order. The first match at each level wins,
+so each commit appears once. Patterns within a category act as OR conditions.
+Commits that match no top-level category appear last under `uncategorizedTitle`.
 For an explicit catch-all category, put `'.*'` in the last category's patterns.
 
 Patterns are case-sensitive unless `categoryCaseInsensitive: true`. That
-setting applies at every depth, including parent fallback patterns. It uses
+setting applies at every depth, including parent patterns. It uses
 Go's `(?i)` flag; explicit inline flags can override it.
 
 Categories can contain subcategories:
@@ -299,23 +299,46 @@ categories:
         patterns: ['^feat']
         categories:
           - name: API features
-            patterns: ['^feat\(api\):']
+            patterns: ['\(api\)']
           - name: CLI features
-            patterns: ['^feat\(cli\):']
+            patterns: ['\(cli\)']
       - name: Fixes
         patterns: ['^fix:']
 ```
 
-Children are tried before their parent's patterns. They do not need to match a
-parent pattern. A parent's own patterns act as a fallback for direct items;
-an earlier sibling's subtree or fallback takes precedence over later siblings.
-`Changes` above has no patterns and serves only as a grouping heading.
-Every leaf needs at least one pattern.
+A category's patterns are checked before its children, so a child can only
+match commits that also match every ancestor with patterns. If a parent matches
+but none of its children do, the commit appears under an `uncategorizedTitle`
+heading inside that parent. The first matching parent wins even when the commit
+does not match any of its children. `Changes` above has no patterns and serves
+only as a grouping heading: it accepts commits matched by its descendants
+without claiming other commits. Every leaf needs at least one pattern.
 
-Names must be non-empty single lines and unique across the whole tree,
-including `uncategorizedTitle`. Empty categories are omitted, while ancestors
-of populated categories remain. Direct items render before subcategories;
-sibling categories keep configuration order.
+Names must be non-empty single lines, unique among siblings, and different from
+`uncategorizedTitle`. The same name can be used in different branches. Empty
+categories are omitted, while ancestors of populated categories remain.
+Uncategorized items within a parent render before its subcategories; sibling
+categories keep configuration order.
+
+YAML anchors and aliases can reuse the same child categories under different
+parents:
+
+```yaml
+categories:
+  - name: Features
+    patterns: ['^feat']
+    categories: &components
+      - name: Backend
+        patterns: ['\(backend\)']
+      - name: Frontend
+        patterns: ['\(frontend\)']
+  - name: Bugfixes
+    patterns: ['^fix']
+    categories: *components
+```
+
+Each parent's patterns still filter commits independently before the shared
+child patterns are checked.
 
 At depth `d`, starting at 0, category headings use `sectionHeaderLevel + d`
 and item headings use `itemHeaderLevel + d`. With the defaults, the API feature
@@ -332,7 +355,8 @@ in the example renders as:
 ```
 
 Choose a deeper item level than the section level for a nested hierarchy.
-Configurations whose category or item levels would exceed 6 are rejected.
+The nested `uncategorizedTitle` heading and its items use the same levels as
+other children. Configurations whose category or item levels would exceed 6 are rejected.
 The release title stays at level 1; headings inside commit bodies are untouched.
 
 ### Item templates
@@ -375,9 +399,10 @@ leaves just the item heading.
 `frontmatter` and `backmatter` are Markdown blocks rendered as Go templates
 with the `.Title` field (the release title, see `--title`), e.g. `Notes for {{ .Title }}`.
 Categories (at any depth) accept their own `frontmatter` and `backmatter`: the
-frontmatter is rendered after the category heading and before its items, the
-backmatter after its items and before any subcategory or the next category.
-They are skipped for categories without items, and also expose `.Category`
+frontmatter is rendered after the category heading and before its own items,
+the backmatter after those items and before configured subcategories or the
+next category. For a parent, its own items are in the nested uncategorized
+section. They are skipped for categories without their own items, and also expose `.Category`
 (the category name, empty at release level).
 Write a literal `{{` as `{{ "{{" }}`. They are not YAML metadata. The CLI separates document blocks with a blank line and ends
 the document with a newline. Output uses LF on every platform, including text

@@ -113,7 +113,7 @@ commitPattern: '^feat'
 excludedPatterns: ['^feat: SKIP$']
 categories:
   - name: Features
-    patterns: ['^feat: general$']
+    patterns: ['^feat: general$', '^feat: endpoint(?:\n|$)']
     categories:
       - name: API
         patterns: ['(?m)^api details$']
@@ -132,9 +132,9 @@ categories:
 			if err != nil {
 				t.Fatal(err)
 			}
-			want := "# Release\n\n## Later\n\n### feat: GENERAL\n\n### feat: endpoint\n\nAPI DETAILS\n\n### feat: skip\n"
+			want := "# Release\n\n## Features\n\n### Other changes\n\n#### feat: endpoint\n\nAPI DETAILS\n\n## Later\n\n### feat: GENERAL\n\n### feat: skip\n"
 			if tt.insensitive {
-				want = "# Release\n\n## Features\n\n### feat: GENERAL\n\n### API\n\n#### feat: endpoint\n\nAPI DETAILS\n\n## Later\n\n### feat: skip\n"
+				want = "# Release\n\n## Features\n\n### Other changes\n\n#### feat: GENERAL\n\n### API\n\n#### feat: endpoint\n\nAPI DETAILS\n\n## Later\n\n### feat: skip\n"
 			}
 			if string(out) != want {
 				t.Fatalf("got:\n%s\nwant:\n%s", out, want)
@@ -209,7 +209,7 @@ categories:
 		t.Fatal(err)
 	}
 	want := "# Release\n\n## Changes\n\n### Features\n\n" +
-		"#### feat: general feature\n\nGeneral details.\n\n" +
+		"#### Other changes\n\n##### feat: general feature\n\nGeneral details.\n\n" +
 		"#### API\n\n##### feat(api): first endpoint\n\nFirst API details.\n\n" +
 		"##### feat(api): second endpoint\n\nSecond API details.\n\n" +
 		"#### CLI\n\n##### feat(cli): add option\n\nCLI details.\n\n" +
@@ -227,11 +227,11 @@ func TestRenderNestedCategoryVisibility(t *testing.T) {
 		subjects []string
 		want     string
 	}{
-		{"direct commits only", "", []string{"parent: direct"}, "## Parent\n\n### parent: direct\n"},
-		{"descendant commits only", "", []string{"child: nested"}, "## Parent\n\n### Child\n\n#### child: nested\n"},
-		{"both", "", []string{"child: nested", "parent: direct"}, "## Parent\n\n### parent: direct\n\n### Child\n\n#### child: nested\n"},
+		{"direct commits only", "", []string{"parent: direct"}, "## Parent\n\n### Other changes\n\n#### parent: direct\n"},
+		{"descendant commits only", "", []string{"parent: child nested"}, "## Parent\n\n### Child\n\n#### parent: child nested\n"},
+		{"both", "", []string{"parent: child nested", "parent: direct"}, "## Parent\n\n### Other changes\n\n#### parent: direct\n\n### Child\n\n#### parent: child nested\n"},
 		{"neither", "", []string{"docs: unmatched"}, "## Other changes\n\n### docs: unmatched\n"},
-		{"excluded descendant", "excludedPatterns: ['^child:']\n", []string{"child: nested", "parent: direct"}, "## Parent\n\n### parent: direct\n"},
+		{"excluded descendant", "excludedPatterns: ['^parent: child']\n", []string{"parent: child nested", "parent: direct"}, "## Parent\n\n### Other changes\n\n#### parent: direct\n"},
 		{"all excluded", "excludedPatterns: ['.*']\n", []string{"parent: direct", "child: nested"}, ""},
 		{"no commits", "", nil, ""},
 	} {
@@ -242,7 +242,7 @@ categories:
     patterns: ['^parent:']
     categories:
       - name: Child
-        patterns: ['^child:']
+        patterns: ['^parent: child']
 `)
 			var commits []gitlog.Commit
 			for i, subject := range tt.subjects {
@@ -280,8 +280,160 @@ categories:
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(out) != "# Release\n\n## First\n\n### feat: first sibling wins\n" {
+	if string(out) != "# Release\n\n## First\n\n### Other changes\n\n#### feat: first sibling wins\n" {
 		t.Fatalf("an earlier parent's fallback must precede later siblings: %s", out)
+	}
+}
+
+func TestRenderHierarchicalFilteringAndRepeatedNames(t *testing.T) {
+	cfg := load(t, `
+uncategorizedTitle: Misc
+categories:
+  - name: Features
+    patterns: ['^feat']
+    categories:
+      - name: Backend
+        patterns: ['\(backend\)']
+        categories:
+          - name: Database
+            patterns: ['database']
+      - name: Frontend
+        patterns: ['\(frontend\)']
+  - name: Bugfixes
+    patterns: ['^fix']
+    categories:
+      - name: Backend
+        patterns: ['\(backend\)']
+      - name: Frontend
+        patterns: ['\(frontend\)']
+`)
+	out, err := NewRenderer(cfg).Render("Release", []gitlog.Commit{
+		commit("a", "fix(backend): crash", ""),
+		commit("b", "feat(backend): database query", ""),
+		commit("c", "feat(backend): server", ""),
+		commit("d", "feat: general", ""),
+		commit("e", "fix: general", ""),
+		commit("f", "docs(backend): guide", ""),
+		commit("g", "fix(frontend): button", ""),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "# Release\n\n## Features\n\n### Misc\n\n#### feat: general\n\n" +
+		"### Backend\n\n#### Misc\n\n##### feat(backend): server\n\n" +
+		"#### Database\n\n##### feat(backend): database query\n\n" +
+		"## Bugfixes\n\n### Misc\n\n#### fix: general\n\n" +
+		"### Backend\n\n#### fix(backend): crash\n\n" +
+		"### Frontend\n\n#### fix(frontend): button\n\n" +
+		"## Misc\n\n### docs(backend): guide\n"
+	if string(out) != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", out, want)
+	}
+}
+
+func TestRenderYAMLAliasesForChildCategories(t *testing.T) {
+	for _, tt := range []struct {
+		name, categories string
+	}{
+		{"sequence alias", `
+  - name: Features
+    patterns: ['^feat']
+    categories: &children
+      - name: Backend
+        patterns: ['\(backend\)']
+      - name: Frontend
+        patterns: ['\(frontend\)']
+  - name: Bugfixes
+    patterns: ['^fix']
+    categories: *children
+`},
+		{"mapping alias and merge", `
+  - name: Features
+    patterns: ['^feat']
+    categories:
+      - &backend
+        name: Backend
+        patterns: ['\(backend\)']
+      - name: Frontend
+        patterns: ['\(frontend\)']
+  - name: Bugfixes
+    patterns: ['^fix']
+    categories:
+      - <<: *backend
+      - name: Frontend
+        patterns: ['\(frontend\)']
+`},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			cfg := load(t, "categoryCaseInsensitive: true\ncategories:\n"+tt.categories)
+			out, err := NewRenderer(cfg).Render("Release", []gitlog.Commit{
+				commit("a", "feat(BACKEND): feature", ""),
+				commit("b", "fix(BACKEND): bug", ""),
+				commit("c", "feat(frontend): feature", ""),
+				commit("d", "fix(frontend): bug", ""),
+				commit("e", "fix: uncategorized", ""),
+				commit("f", "docs(backend): unmatched", ""),
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			want := "# Release\n\n## Features\n\n### Backend\n\n#### feat(BACKEND): feature\n\n" +
+				"### Frontend\n\n#### feat(frontend): feature\n\n" +
+				"## Bugfixes\n\n### Other changes\n\n#### fix: uncategorized\n\n" +
+				"### Backend\n\n#### fix(BACKEND): bug\n\n" +
+				"### Frontend\n\n#### fix(frontend): bug\n\n" +
+				"## Other changes\n\n### docs(backend): unmatched\n"
+			if string(out) != want {
+				t.Fatalf("got:\n%s\nwant:\n%s", out, want)
+			}
+		})
+	}
+}
+
+func TestRenderPatternlessGroupingDoesNotClaimUnmatchedCommits(t *testing.T) {
+	cfg := load(t, `
+categories:
+  - name: Group
+    categories:
+      - name: Features
+        patterns: ['^feat']
+  - name: Fixes
+    patterns: ['^fix']
+`)
+	out, err := NewRenderer(cfg).Render("Release", []gitlog.Commit{
+		commit("a", "fix: later sibling", ""),
+		commit("b", "docs: unmatched", ""),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "# Release\n\n## Fixes\n\n### fix: later sibling\n\n## Other changes\n\n### docs: unmatched\n"
+	if string(out) != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", out, want)
+	}
+}
+
+func TestRenderParentMatterAroundUncategorizedItems(t *testing.T) {
+	cfg := load(t, `
+categories:
+  - name: Parent
+    patterns: ['^feat']
+    frontmatter: 'Before {{.Category}}'
+    backmatter: 'After {{.Category}}'
+    categories:
+      - name: Child
+        patterns: ['child']
+`)
+	out, err := NewRenderer(cfg).Render("Release", []gitlog.Commit{
+		commit("a", "feat: direct", ""),
+		commit("b", "feat: child", ""),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "# Release\n\n## Parent\n\nBefore Parent\n\n### Other changes\n\n#### feat: direct\n\nAfter Parent\n\n### Child\n\n#### feat: child\n"
+	if string(out) != want {
+		t.Fatalf("got:\n%s\nwant:\n%s", out, want)
 	}
 }
 
