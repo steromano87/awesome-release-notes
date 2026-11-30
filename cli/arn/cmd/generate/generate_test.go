@@ -145,6 +145,23 @@ func TestGenerateEndToEnd(t *testing.T) {
 	}
 }
 
+func TestSkipTitleEndToEnd(t *testing.T) {
+	dir := testutil.Repository(t)
+	testutil.Commit(t, dir, "feat: new option")
+	write(t, filepath.Join(dir, config.DefaultName+".yaml"), `
+frontmatter: 'Notes for {{ .Title }}'
+`)
+
+	code, notes, _, stderr := runNotes(t, "--repo", dir, "--skip-title")
+	if code != 0 {
+		t.Fatalf("exit %d: %s", code, stderr)
+	}
+	if strings.Contains(notes, "# Release notes") ||
+		!strings.HasPrefix(notes, "Notes for Release notes\n\n## Other changes\n") {
+		t.Fatalf("expected title heading to be omitted while preserving the template title: %q", notes)
+	}
+}
+
 func TestGenerateConfigurationFormats(t *testing.T) {
 	for _, tt := range []struct {
 		extension, text string

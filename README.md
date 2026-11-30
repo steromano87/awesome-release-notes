@@ -62,6 +62,7 @@ steps:
       command: generate
       version: latest
       title: Release ${{ github.ref_name }}
+      skip-title: true
       output-file: RELEASE_NOTES.md
 ```
 
@@ -75,6 +76,7 @@ steps:
 | `config` | | `--config`. |
 | `output-file` | `RELEASE_NOTES.md` | Output path (`generate` only). |
 | `from`, `to`, `format`, `title` | | `--from`, `--to`, `--format`, `--title` (`generate` only). |
+| `skip-title` | `true` | Omit the release title heading from the generated notes (`generate` only). |
 
 Outputs: `version` (resolved version) and `output-file` (`generate` only).
 
@@ -127,10 +129,12 @@ an item heading.
 | `--to` | `HEAD` | Ending revision (hash, branch, or tag), included in the range. |
 | `--format` | `markdown` | Output format; only `markdown` is supported. |
 | `--title` | Tag at the end commit, else `unknown` (with a warning) | Optional single-line release title. |
+| `--skip-title` | `false` | Omit the release title heading from the generated notes. |
 | `--version` | | Print the binary version. |
 | `--help` | | Print usage. |
 
-Set the release title with `--title`, not in the configuration file.
+Set the release title with `--title`, not in the configuration file. `--skip-title`
+omits its heading from the document but keeps the title available to templates.
 
 ## Commit selection
 

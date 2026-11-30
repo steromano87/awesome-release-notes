@@ -55,4 +55,5 @@ func init() {
 	flags.StringVar(&gen.To, "to", "", "ending revision, included: commit hash, branch, or tag (default: HEAD)")
 	flags.StringVar(&format, "format", "markdown", "output format (markdown)")
 	flags.StringVar(&gen.Title, "title", "", "release title, a non-empty single line (default: the Git tag at the end commit, or 'unknown' with a warning if it has none)")
+	flags.BoolVar(&gen.SkipTitle, "skip-title", false, "omit the release title heading from the generated notes")
 }

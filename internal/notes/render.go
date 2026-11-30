@@ -25,7 +25,8 @@ type MatterTemplateData struct {
 
 // Renderer turns commits into a Markdown document according to its configuration.
 type Renderer struct {
-	cfg *config.Config
+	cfg       *config.Config
+	SkipTitle bool
 }
 
 func NewRenderer(cfg *config.Config) *Renderer {
@@ -45,7 +46,7 @@ func (r *Renderer) Render(releaseTitle string, commits []gitlog.Commit) ([]byte,
 		}
 	}
 	var blocks []string
-	if releaseTitle != "" {
+	if releaseTitle != "" && !r.SkipTitle {
 		blocks = append(blocks, "# "+releaseTitle)
 	}
 	front, err := r.renderMatter(cfg.Frontmatter, releaseTitle, "")

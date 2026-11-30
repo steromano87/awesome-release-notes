@@ -15,6 +15,7 @@ type Generator struct {
 	From       string // excluded starting revision; nearest reachable tag when empty
 	To         string // included ending revision; HEAD when empty
 	Title      string // release title; the tag at the end commit, or "unknown" without one, when empty
+	SkipTitle  bool   // omit the release title heading from the generated notes
 }
 
 func (g Generator) Generate() (notes []byte, err error) {
@@ -40,7 +41,9 @@ func (g Generator) Generate() (notes []byte, err error) {
 		}
 	}
 	log.Printf("[info] Generating release notes from %d commits", len(commits))
-	return NewRenderer(cfg).Render(title, commits)
+	renderer := NewRenderer(cfg)
+	renderer.SkipTitle = g.SkipTitle
+	return renderer.Render(title, commits)
 }
 
 // Check loads and validates the configuration without reading any commit.

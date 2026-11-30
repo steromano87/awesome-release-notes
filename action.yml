@@ -49,6 +49,10 @@ inputs:
     description: Release title (--title). generate only.
     required: false
     default: ""
+  skip-title:
+    description: Omit the release title heading from the generated notes (--skip-title). generate only.
+    required: false
+    default: "true"
 
 outputs:
   version:
@@ -178,6 +182,7 @@ runs:
         INPUT_TO: ${{ inputs.to }}
         INPUT_FORMAT: ${{ inputs.format }}
         INPUT_TITLE: ${{ inputs.title }}
+        INPUT_SKIP_TITLE: ${{ inputs.skip-title }}
       # language=bash
       run: |-
         set -euo pipefail
@@ -193,6 +198,7 @@ runs:
           [ -n "$INPUT_TO" ] && args+=(--to "$INPUT_TO")
           [ -n "$INPUT_FORMAT" ] && args+=(--format "$INPUT_FORMAT")
           [ -n "$INPUT_TITLE" ] && args+=(--title "$INPUT_TITLE")
+          [ -n "$INPUT_SKIP_TITLE" ] && args+=(--skip-title "$INPUT_SKIP_TITLE")
           args+=("$INPUT_OUTPUT_FILE")
           echo "output-file=$INPUT_OUTPUT_FILE" >> "$GITHUB_OUTPUT"
         fi
